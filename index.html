@@ -1,0 +1,816 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Study Tracker (minutes + échelles)</title>
+  <style>
+    :root{
+      --bg:#0f1220; --card:#171a2b; --text:#eef2ff; --muted:#aab1d6;
+      --math:#3498db; --phys:#2ecc71; --cs:#e74c3c; --accent:#8b5cf6;
+      --border:rgba(255,255,255,.08);
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;background:linear-gradient(180deg,#0b0d18,#111431);color:var(--text)}
+    header{position:sticky;top:0;background:rgba(15,18,32,.8);backdrop-filter: blur(8px);border-bottom:1px solid var(--border);z-index:10}
+    .wrap{max-width:1100px;margin:0 auto;padding:14px}
+    .topbar{display:flex;gap:12px;align-items:center;justify-content:space-between}
+    .brand{font-weight:700;letter-spacing:.2px}
+    nav{display:flex;gap:8px;flex-wrap:wrap}
+    .tabbtn{border:1px solid var(--border);background:transparent;color:var(--text);padding:8px 10px;border-radius:10px;cursor:pointer}
+    .tabbtn.active{background:rgba(139,92,246,.18);border-color:rgba(139,92,246,.45)}
+    main{padding:18px 0 40px}
+    .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:12px}
+    .card{grid-column:span 12;background:rgba(23,26,43,.92);border:1px solid var(--border);border-radius:14px;padding:14px}
+    @media (min-width:900px){
+      .span6{grid-column:span 6}
+      .span4{grid-column:span 4}
+      .span8{grid-column:span 8}
+    }
+    h2{margin:0 0 10px;font-size:18px}
+    label{display:block;font-size:13px;color:var(--muted);margin:10px 0 6px}
+    input,select,button{font:inherit}
+    input,select{width:100%;padding:10px;border-radius:10px;border:1px solid var(--border);background:rgba(255,255,255,.03);color:var(--text)}
+    .row{display:flex;gap:10px;flex-wrap:wrap}
+    .row > *{flex:1 1 160px}
+    .btn{padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:rgba(255,255,255,.04);color:var(--text);cursor:pointer}
+    .btn.primary{background:rgba(139,92,246,.25);border-color:rgba(139,92,246,.55)}
+    .btn.danger{background:rgba(231,76,60,.18);border-color:rgba(231,76,60,.45)}
+    .pill{display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border-radius:999px;border:1px solid var(--border);color:var(--muted);font-size:13px}
+    .dot{width:10px;height:10px;border-radius:50%}
+    .dot.math{background:var(--math)} .dot.phys{background:var(--phys)} .dot.cs{background:var(--cs)}
+    .timer{display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+    .time{font-variant-numeric:tabular-nums;font-size:34px;font-weight:750}
+    .sub{color:var(--muted);font-size:13px}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:10px;border-bottom:1px solid var(--border);text-align:left;font-size:14px}
+    th{color:var(--muted);font-weight:650}
+    .hidden{display:none}
+    .small{font-size:12px;color:var(--muted)}
+    .kpi{display:flex;gap:10px;flex-wrap:wrap}
+    .kpi .box{flex:1 1 180px;border:1px solid var(--border);border-radius:12px;padding:10px;background:rgba(255,255,255,.02)}
+    .kpi .val{font-size:18px;font-weight:700}
+  </style>
+</head>
+
+<body>
+<header>
+  <div class="wrap topbar">
+    <div class="brand">Study Tracker • Minutes + Échelles</div>
+    <nav>
+      <button class="tabbtn active" data-tab="home">Accueil</button>
+      <button class="tabbtn" data-tab="entry">Saisie</button>
+      <button class="tabbtn" data-tab="stats">Stats</button>
+      <button class="tabbtn" data-tab="settings">Paramètres</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- HOME -->
+  <section id="tab-home" class="grid">
+    <div class="card span8">
+      <h2>Timer persistant</h2>
+      <div class="timer">
+        <div>
+          <div class="time" id="timerDisplay">00:00:00</div>
+          <div class="sub" id="timerSub">Aucun timer actif.</div>
+        </div>
+        <div style="min-width:280px">
+          <label>Matière</label>
+          <select id="timerCategory">
+            <option value="math">Mathématiques</option>
+            <option value="physics">Physique</option>
+            <option value="cs">Informatique</option>
+          </select>
+          <div class="row" style="margin-top:10px">
+            <button class="btn primary" id="btnStartPause">Start</button>
+            <button class="btn danger" id="btnStopSave">Stop & Save</button>
+            <button class="btn" id="btnReset">Reset</button>
+          </div>
+          <div class="small" style="margin-top:8px">À l’arrêt: ajoute automatiquement des minutes à la date du jour.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card span4">
+      <h2>Aujourd’hui</h2>
+      <div class="kpi">
+        <div class="box">
+          <div class="small">Total</div>
+          <div class="val" id="todayTotal">0 min</div>
+        </div>
+        <div class="box">
+          <div class="small">Objectif</div>
+          <div class="val" id="todayGoal">—</div>
+        </div>
+      </div>
+      <div style="margin-top:10px">
+        <div class="pill"><span class="dot math"></span><span id="todayMath">0 min</span></div>
+        <div class="pill"><span class="dot phys"></span><span id="todayPhys">0 min</span></div>
+        <div class="pill"><span class="dot cs"></span><span id="todayCS">0 min</span></div>
+      </div>
+      <div class="small" style="margin-top:10px">Astuce: l’app stocke en minutes; l’affichage en h:mm reste disponible quand c’est utile.</div>
+    </div>
+  </section>
+
+  <!-- ENTRY -->
+  <section id="tab-entry" class="grid hidden">
+    <div class="card span6">
+      <h2>Saisie manuelle (minutes)</h2>
+      <label>Date</label>
+      <input type="date" id="entryDate"/>
+      <div class="row">
+        <div>
+          <label>Math (ex: 150, 2.5, 2:30)</label>
+          <input id="inMath" placeholder="minutes ou heures" />
+        </div>
+        <div>
+          <label>Physique</label>
+          <input id="inPhys" placeholder="minutes ou heures" />
+        </div>
+        <div>
+          <label>Informatique</label>
+          <input id="inCS" placeholder="minutes ou heures" />
+        </div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn primary" id="btnSaveEntry">Enregistrer</button>
+        <button class="btn" id="btnFillToday">Charger aujourd’hui</button>
+      </div>
+      <div class="small" style="margin-top:8px">
+        Validation: valeurs positives, max 24h (= 1440 min) par matière et par jour.
+      </div>
+    </div>
+
+    <div class="card span6">
+      <h2>Historique récent</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th><th>Math</th><th>Phys</th><th>Info</th><th>Total</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="recentBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- STATS -->
+  <section id="tab-stats" class="grid hidden">
+    <div class="card span12">
+      <div class="row" style="align-items:end">
+        <div style="flex:2 1 260px">
+          <h2>Statistiques</h2>
+          <div class="small">Échelle: jours / semaines / mois / années.</div>
+        </div>
+        <div style="flex:1 1 220px">
+          <label>Échelle</label>
+          <select id="scaleSelect">
+            <option value="day">Jours (7 derniers)</option>
+            <option value="week">Semaines (8 dernières)</option>
+            <option value="month">Mois (12 derniers)</option>
+            <option value="year">Années (5 dernières)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="card span8">
+      <h2>Volume par période (minutes)</h2>
+      <canvas id="barChart" height="120"></canvas>
+    </div>
+
+    <div class="card span4">
+      <h2>Répartition (période courante)</h2>
+      <canvas id="donutChart" height="160"></canvas>
+      <div class="small" id="periodLabel" style="margin-top:8px"></div>
+    </div>
+
+    <div class="card span12">
+      <h2>Progression totale (minutes cumulées)</h2>
+      <canvas id="lineChart" height="90"></canvas>
+    </div>
+
+    <div class="card span12">
+      <h2>KPIs</h2>
+      <div class="kpi">
+        <div class="box"><div class="small">Moyenne (all-time)</div><div class="val" id="avgAll">—</div></div>
+        <div class="box"><div class="small">Moyenne (période courante)</div><div class="val" id="avgCurrent">—</div></div>
+        <div class="box"><div class="small">Streak actuel</div><div class="val" id="streakNow">—</div></div>
+        <div class="box"><div class="small">Meilleur streak</div><div class="val" id="streakBest">—</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="tab-settings" class="grid hidden">
+    <div class="card span6">
+      <h2>Objectifs</h2>
+      <label>Objectif (minutes / jour)</label>
+      <input type="number" id="goalMinPerDay" min="0" step="5" placeholder="ex: 180" />
+      <div class="row" style="margin-top:12px">
+        <button class="btn primary" id="btnSaveSettings">Enregistrer</button>
+      </div>
+      <div class="small" style="margin-top:8px">Ex: 180 min = 3h/jour.</div>
+    </div>
+
+    <div class="card span6">
+      <h2>Export / Reset</h2>
+      <div class="row">
+        <button class="btn" id="btnExportJSON">Exporter JSON</button>
+        <button class="btn" id="btnExportCSV">Exporter CSV</button>
+        <button class="btn danger" id="btnResetAll">Reset total</button>
+      </div>
+      <div class="small" id="storageInfo" style="margin-top:10px"></div>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+(() => {
+  const STORAGE_KEY = "studyTracker_minutes_v1";
+
+  const COLORS = {
+    math: getComputedStyle(document.documentElement).getPropertyValue('--math').trim(),
+    physics: getComputedStyle(document.documentElement).getPropertyValue('--phys').trim(),
+    cs: getComputedStyle(document.documentElement).getPropertyValue('--cs').trim(),
+    accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const nowISODate = () => new Date().toISOString().slice(0,10);
+
+  function safeLoad() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      return JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  }
+  function safeSave(state) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+
+  function blankState() {
+    return {
+      entries: {},
+      timer: { isActive:false, category:"math", startTimestamp:null, accumulatedSeconds:0, isPaused:false },
+      settings: { goalMinPerDay: 0 }
+    };
+  }
+
+  const state = safeLoad() ?? blankState();
+
+  // ---------- Minutes helpers ----------
+  const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+
+  function parseToMinutes(input) {
+    const s = (input ?? "").toString().trim();
+    if (!s) return 0;
+    if (s.includes(":")) {
+      const [hStr, mStr] = s.split(":");
+      const h = Number(hStr);
+      const m = Number(mStr);
+      if (!Number.isFinite(h) || !Number.isFinite(m)) throw new Error("Format temps invalide");
+      return h * 60 + m;
+    }
+    const n = Number(s.replace(",", "."));
+    if (!Number.isFinite(n)) throw new Error("Nombre invalide");
+    if (n <= 24) return Math.round(n * 60);
+    return Math.round(n);
+  }
+
+  function fmtMinutes(min) {
+    min = Math.max(0, Math.round(min));
+    return `${min} min`;
+  }
+  function fmtHM(min) {
+    min = Math.max(0, Math.round(min));
+    const h = Math.floor(min / 60);
+    const m = min % 60;
+    return `${h}h${String(m).padStart(2,"0")}`;
+  }
+  function fmtClock(sec) {
+    sec = Math.max(0, Math.floor(sec));
+    const h = Math.floor(sec/3600);
+    const m = Math.floor((sec%3600)/60);
+    const s = sec%60;
+    return `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}`;
+  }
+
+  function getEntry(date) {
+    if (!state.entries[date]) state.entries[date] = { mathMin:0, physicsMin:0, csMin:0 };
+    return state.entries[date];
+  }
+  function entryTotalMin(e) {
+    return (e?.mathMin ?? 0) + (e?.physicsMin ?? 0) + (e?.csMin ?? 0);
+  }
+
+  // Échelle "nice"
+  function niceMinutesScale(values) {
+    const max = Math.max(0, ...values);
+    if (max === 0) return { suggestedMax: 60, step: 10 };
+    const magnitude = Math.pow(10, Math.floor(Math.log10(max)));
+    const normalized = max / magnitude;
+    let niceNorm;
+    if (normalized <= 1) niceNorm = 1;
+    else if (normalized <= 2) niceNorm = 2;
+    else if (normalized <= 5) niceNorm = 5;
+    else niceNorm = 10;
+    const suggestedMax = niceNorm * magnitude;
+    const step = suggestedMax / 5;
+    return { suggestedMax, step };
+  }
+
+  // ---------- Timer ----------
+  function timerElapsedSeconds() {
+    const t = state.timer;
+    if (!t.isActive) return 0;
+    if (t.isPaused) return t.accumulatedSeconds;
+    const delta = Math.floor((Date.now() - t.startTimestamp) / 1000);
+    return t.accumulatedSeconds + Math.max(0, delta);
+  }
+  function timerStatusText() {
+    const t = state.timer;
+    if (!t.isActive) return "Aucun timer actif.";
+    const catLabel = t.category === "math" ? "Mathématiques" : (t.category === "physics" ? "Physique" : "Informatique");
+    return t.isPaused ? `En pause • ${catLabel}` : `En cours • ${catLabel}`;
+  }
+
+  function setTab(tab) {
+    document.querySelectorAll(".tabbtn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+    ["home","entry","stats","settings"].forEach(t => $("tab-"+t).classList.toggle("hidden", t !== tab));
+    if (tab === "stats") renderStats();
+    if (tab === "entry") renderRecent();
+  }
+  document.querySelectorAll(".tabbtn").forEach(btn => btn.addEventListener("click", () => setTab(btn.dataset.tab)));
+
+  function renderToday() {
+    const d = nowISODate();
+    const e = getEntry(d);
+    $("todayMath").textContent = `${fmtMinutes(e.mathMin)} (${fmtHM(e.mathMin)})`;
+    $("todayPhys").textContent = `${fmtMinutes(e.physicsMin)} (${fmtHM(e.physicsMin)})`;
+    $("todayCS").textContent = `${fmtMinutes(e.csMin)} (${fmtHM(e.csMin)})`;
+    $("todayTotal").textContent = `${fmtMinutes(entryTotalMin(e))} (${fmtHM(entryTotalMin(e))})`;
+    const g = state.settings.goalMinPerDay ?? 0;
+    $("todayGoal").textContent = g > 0 ? `${fmtMinutes(g)} (${fmtHM(g)})` : "—";
+  }
+  function renderTimer() {
+    $("timerDisplay").textContent = fmtClock(timerElapsedSeconds());
+    $("timerSub").textContent = timerStatusText();
+    $("timerCategory").value = state.timer.category || "math";
+    $("btnStartPause").textContent = !state.timer.isActive ? "Start" : (state.timer.isPaused ? "Resume" : "Pause");
+  }
+
+  let timerInterval = null;
+  function ensureTimerTicking() {
+    if (timerInterval) clearInterval(timerInterval);
+    timerInterval = setInterval(() => {
+      if (state.timer.isActive && !state.timer.isPaused) safeSave(state);
+      renderTimer();
+    }, 1000);
+  }
+
+  $("timerCategory").addEventListener("change", (e) => {
+    if (state.timer.isActive && !state.timer.isPaused) return;
+    state.timer.category = e.target.value;
+    safeSave(state);
+    renderTimer();
+  });
+
+  $("btnStartPause").addEventListener("click", () => {
+    const t = state.timer;
+    if (!t.isActive) {
+      t.isActive = true;
+      t.isPaused = false;
+      t.accumulatedSeconds = 0;
+      t.startTimestamp = Date.now();
+      t.category = $("timerCategory").value;
+      safeSave(state);
+      renderTimer();
+      return;
+    }
+    if (!t.isPaused) {
+      t.accumulatedSeconds = timerElapsedSeconds();
+      t.isPaused = true;
+      t.startTimestamp = null;
+    } else {
+      t.isPaused = false;
+      t.startTimestamp = Date.now();
+    }
+    safeSave(state);
+    renderTimer();
+  });
+
+  $("btnReset").addEventListener("click", () => {
+    state.timer = { isActive:false, category: $("timerCategory").value, startTimestamp:null, accumulatedSeconds:0, isPaused:false };
+    safeSave(state);
+    renderTimer();
+  });
+
+  $("btnStopSave").addEventListener("click", () => {
+    const t = state.timer;
+    if (!t.isActive) return;
+    const sec = timerElapsedSeconds();
+    const minToAdd = Math.max(0, Math.round(sec / 60));
+    const date = nowISODate();
+    const e = getEntry(date);
+    const k = t.category === "math" ? "mathMin" : (t.category === "physics" ? "physicsMin" : "csMin");
+    e[k] = clamp((e[k] ?? 0) + minToAdd, 0, 1440);
+    state.timer = { isActive:false, category: t.category, startTimestamp:null, accumulatedSeconds:0, isPaused:false };
+    safeSave(state);
+    renderToday();
+    renderTimer();
+    renderRecent();
+    if (!$("tab-stats").classList.contains("hidden")) renderStats();
+  });
+
+  // ---------- Manual entry ----------
+  $("entryDate").value = nowISODate();
+  $("btnFillToday").addEventListener("click", () => {
+    const d = $("entryDate").value || nowISODate();
+    const e = getEntry(d);
+    $("inMath").value = e.mathMin ? String(e.mathMin) : "";
+    $("inPhys").value = e.physicsMin ? String(e.physicsMin) : "";
+    $("inCS").value = e.csMin ? String(e.csMin) : "";
+  });
+
+  $("btnSaveEntry").addEventListener("click", () => {
+    const d = $("entryDate").value;
+    if (!d) return alert("Choisis une date.");
+    if (d > nowISODate()) return alert("Pas de date future.");
+    try {
+      const m = clamp(parseToMinutes($("inMath").value), 0, 1440);
+      const p = clamp(parseToMinutes($("inPhys").value), 0, 1440);
+      const c = clamp(parseToMinutes($("inCS").value), 0, 1440);
+      state.entries[d] = { mathMin:m, physicsMin:p, csMin:c };
+      safeSave(state);
+      renderToday();
+      renderRecent();
+      alert("Enregistré.");
+    } catch (err) {
+      alert(err.message || "Entrée invalide.");
+    }
+  });
+
+  function sortedDatesDesc() {
+    return Object.keys(state.entries).sort((a,b) => (a < b ? 1 : -1));
+  }
+
+  function renderRecent() {
+    const body = $("recentBody");
+    body.innerHTML = "";
+    const dates = sortedDatesDesc().slice(0, 10);
+    if (dates.length === 0) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td colspan="6" class="small">Aucune donnée.</td>`;
+      body.appendChild(tr);
+      return;
+    }
+    for (const d of dates) {
+      const e = getEntry(d);
+      const tr = document.createElement("tr");
+      const tot = entryTotalMin(e);
+      tr.innerHTML = `
+        <td>${d}</td>
+        <td>${fmtMinutes(e.mathMin)}</td>
+        <td>${fmtMinutes(e.physicsMin)}</td>
+        <td>${fmtMinutes(e.csMin)}</td>
+        <td>${fmtMinutes(tot)}</td>
+        <td><button class="btn danger" data-del="${d}">Supprimer</button></td>
+      `;
+      body.appendChild(tr);
+    }
+    body.querySelectorAll("[data-del]").forEach(btn => btn.addEventListener("click", () => {
+      const d = btn.getAttribute("data-del");
+      if (!confirm(`Supprimer ${d} ?`)) return;
+      delete state.entries[d];
+      safeSave(state);
+      renderToday();
+      renderRecent();
+      if (!$("tab-stats").classList.contains("hidden")) renderStats();
+    }));
+  }
+
+  // ---------- Stats ----------
+  function isoWeekKey(dateStr) {
+    const d = new Date(dateStr + "T00:00:00");
+    const tmp = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    tmp.setUTCDate(tmp.getUTCDate() + 4 - (tmp.getUTCDay() || 7));
+    const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(),0,1));
+    const weekNo = Math.ceil((((tmp - yearStart) / 86400000) + 1) / 7);
+    const weekYear = tmp.getUTCFullYear();
+    return `${weekYear}-W${String(weekNo).padStart(2,"0")}`;
+  }
+  function monthKey(dateStr) { return dateStr.slice(0,7); }
+  function yearKey(dateStr) { return dateStr.slice(0,4); }
+
+  function listLastWeeks(n) {
+    const out = [];
+    const base = new Date();
+    base.setHours(0,0,0,0);
+    const day = base.getDay() || 7;
+    base.setDate(base.getDate() - (day - 1));
+    for (let i = n-1; i >= 0; i--) {
+      const d = new Date(base);
+      d.setDate(base.getDate() - i*7);
+      out.push(isoWeekKey(d.toISOString().slice(0,10)));
+    }
+    return out;
+  }
+  function listLastMonths(n) {
+    const out = [];
+    const d = new Date();
+    d.setDate(1);
+    d.setHours(0,0,0,0);
+    for (let i = n-1; i >= 0; i--) {
+      const t = new Date(d);
+      t.setMonth(d.getMonth() - i);
+      out.push(t.toISOString().slice(0,7));
+    }
+    return out;
+  }
+  function listLastYears(n) {
+    const out = [];
+    const y = new Date().getFullYear();
+    for (let i = n-1; i >= 0; i--) out.push(String(y - i));
+    return out;
+  }
+
+  function aggregate(scale) {
+    const buckets = {};
+    const put = (key, e) => {
+      if (!buckets[key]) buckets[key] = { mathMin:0, physicsMin:0, csMin:0 };
+      buckets[key].mathMin += e.mathMin ?? 0;
+      buckets[key].physicsMin += e.physicsMin ?? 0;
+      buckets[key].csMin += e.csMin ?? 0;
+    };
+    for (const [date, e] of Object.entries(state.entries)) {
+      if (scale === "day") put(date, e);
+      if (scale === "week") put(isoWeekKey(date), e);
+      if (scale === "month") put(monthKey(date), e);
+      if (scale === "year") put(yearKey(date), e);
+    }
+    return buckets;
+  }
+
+  let barChart, donutChart, lineChart;
+  function destroyChart(ch) { if (ch) ch.destroy(); }
+
+  function renderStats() {
+    const scale = $("scaleSelect").value;
+    const buckets = aggregate(scale);
+
+    let labels;
+    if (scale === "day") {
+      const allDates = Object.keys(state.entries).sort();
+      const nonEmpty = allDates.filter(d => entryTotalMin(state.entries[d]) > 0);
+      labels = nonEmpty.slice(-7);
+    }
+    if (scale === "week") labels = listLastWeeks(8);
+    if (scale === "month") labels = listLastMonths(12);
+    if (scale === "year") labels = listLastYears(5);
+
+    const mathData = labels.map(k => (buckets[k]?.mathMin ?? 0));
+    const physData = labels.map(k => (buckets[k]?.physicsMin ?? 0));
+    const csData   = labels.map(k => (buckets[k]?.csMin ?? 0));
+
+    const allBarValues = [...mathData, ...physData, ...csData];
+    const barScale = niceMinutesScale(allBarValues);
+
+    destroyChart(barChart);
+    barChart = new Chart($("barChart"), {
+      type: "bar",
+      data: {
+        labels,
+        datasets: [
+          { label: "Math (min)", data: mathData, backgroundColor: COLORS.math, stack:"s" },
+          { label: "Phys (min)", data: physData, backgroundColor: COLORS.physics, stack:"s" },
+          { label: "Info (min)", data: csData, backgroundColor: COLORS.cs, stack:"s" },
+        ]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${ctx.raw} min (${fmtHM(ctx.raw)})` } }
+        },
+        scales: {
+          x: { stacked: true, ticks:{ color:"#cdd3ff" }, grid:{ color:"rgba(255,255,255,.06)" } },
+          y: { 
+            stacked: true,
+            ticks:{
+              color:"#cdd3ff",
+              stepSize: barScale.step,
+              callback:(v)=>`${v} min`
+            },
+            suggestedMax: barScale.suggestedMax,
+            grid:{ color:"rgba(255,255,255,.06)" }
+          }
+        }
+      }
+    });
+
+    const today = nowISODate();
+    let currentKey = today;
+    let labelText = `Période: ${today}`;
+    if (scale === "week") { currentKey = isoWeekKey(today); labelText = `Période: ${currentKey}`; }
+    if (scale === "month") { currentKey = monthKey(today); labelText = `Période: ${currentKey}`; }
+    if (scale === "year") { currentKey = yearKey(today); labelText = `Période: ${currentKey}`; }
+    $("periodLabel").textContent = labelText;
+
+    const cur = buckets[currentKey] ?? { mathMin:0, physicsMin:0, csMin:0 };
+    destroyChart(donutChart);
+    donutChart = new Chart($("donutChart"), {
+      type: "doughnut",
+      data: {
+        labels: ["Math", "Physique", "Informatique"],
+        datasets: [{
+          data: [cur.mathMin, cur.physicsMin, cur.csMin],
+          backgroundColor: [COLORS.math, COLORS.physics, COLORS.cs],
+          borderWidth: 0
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          tooltip: { callbacks: { label: (ctx)=>`${ctx.label}: ${ctx.raw} min (${fmtHM(ctx.raw)})` } }
+        }
+      }
+    });
+
+    const allDates = Object.keys(state.entries).sort();
+    const cumLabels = allDates;
+    let running = 0;
+    const cum = allDates.map(d => {
+      running += entryTotalMin(state.entries[d]);
+      return running;
+    });
+    const lineScale = niceMinutesScale(cum);
+
+    destroyChart(lineChart);
+    lineChart = new Chart($("lineChart"), {
+      type: "line",
+      data: {
+        labels: cumLabels,
+        datasets: [{
+          label: "Minutes cumulées",
+          data: cum,
+          borderColor: COLORS.accent,
+          backgroundColor: "rgba(139,92,246,.18)",
+          fill: true,
+          tension: 0.25,
+          pointRadius: 2
+        }]
+      },
+      options: {
+        responsive: true,
+        scales: {
+          x: { ticks:{ color:"#cdd3ff" }, grid:{ color:"rgba(255,255,255,.06)" } },
+          y: { 
+            ticks:{
+              color:"#cdd3ff",
+              stepSize: lineScale.step,
+              callback:(v)=>`${v} min`
+            },
+            suggestedMax: lineScale.suggestedMax,
+            grid:{ color:"rgba(255,255,255,.06)" }
+          }
+        },
+        plugins: {
+          tooltip: { callbacks: { label:(ctx)=>`${ctx.raw} min (${fmtHM(ctx.raw)})` } }
+        }
+      }
+    });
+
+    renderKPIs(scale, buckets, currentKey);
+  }
+
+  function renderKPIs(scale, buckets, currentKey) {
+    const dates = Object.keys(state.entries);
+    const studied = dates.filter(d => entryTotalMin(state.entries[d]) > 0);
+    const totalAll = dates.reduce((acc,d)=> acc + entryTotalMin(state.entries[d]), 0);
+    const avgAll = studied.length ? Math.round(totalAll / studied.length) : 0;
+    $("avgAll").textContent = `${fmtMinutes(avgAll)} (${fmtHM(avgAll)})`;
+
+    const cur = buckets[currentKey] ?? { mathMin:0, physicsMin:0, csMin:0 };
+    const curTotal = entryTotalMin(cur);
+
+    let denom = 1;
+    if (scale === "day") denom = 1;
+    if (scale === "week") denom = 7;
+    if (scale === "month") {
+      const [Y,M] = currentKey.split("-").map(Number);
+      denom = new Date(Y, M, 0).getDate();
+    }
+    if (scale === "year") denom = 365;
+
+    const avgCur = Math.round(curTotal / denom);
+    $("avgCurrent").textContent = `${fmtMinutes(avgCur)} (${fmtHM(avgCur)})`;
+
+    const daySet = new Set(studied);
+    const sorted = studied.sort();
+    let best = 0, run = 0;
+    for (let i = 0; i < sorted.length; i++) {
+      const d = new Date(sorted[i] + "T00:00:00");
+      const prev = i ? new Date(sorted[i-1] + "T00:00:00") : null;
+      if (!prev) run = 1;
+      else {
+        const diff = Math.round((d - prev) / 86400000);
+        run = (diff === 1) ? run + 1 : 1;
+      }
+      best = Math.max(best, run);
+    }
+
+    let curStreak = 0;
+    let cursor = new Date(nowISODate() + "T00:00:00");
+    while (true) {
+      const key = cursor.toISOString().slice(0,10);
+      if (!daySet.has(key)) break;
+      curStreak++;
+      cursor.setDate(cursor.getDate() - 1);
+    }
+
+    $("streakNow").textContent = `${curStreak} jours`;
+    $("streakBest").textContent = `${best} jours`;
+  }
+
+  $("scaleSelect").addEventListener("change", renderStats);
+
+  // ---------- Settings / export ----------
+  function renderStorageInfo() {
+    const raw = localStorage.getItem(STORAGE_KEY) || "";
+    const kb = Math.round((raw.length * 2) / 1024);
+    $("storageInfo").textContent = `Taille approx: ${kb} KB • Jours enregistrés: ${Object.keys(state.entries).length}`;
+  }
+  function renderSettings() {
+    $("goalMinPerDay").value = state.settings.goalMinPerDay ?? 0;
+  }
+
+  $("btnSaveSettings").addEventListener("click", () => {
+    const v = Number($("goalMinPerDay").value);
+    state.settings.goalMinPerDay = Number.isFinite(v) ? clamp(Math.round(v), 0, 2000) : 0;
+    safeSave(state);
+    renderToday();
+    alert("Paramètres enregistrés.");
+  });
+
+  function download(filename, text) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], {type:"text/plain"}));
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  $("btnExportJSON").addEventListener("click", () => {
+    download("study-tracker-minutes.json", JSON.stringify(state, null, 2));
+  });
+  $("btnExportCSV").addEventListener("click", () => {
+    const rows = [["date","mathMin","physicsMin","csMin","totalMin"]];
+    for (const d of Object.keys(state.entries).sort()) {
+      const e = state.entries[d];
+      rows.push([d, e.mathMin||0, e.physicsMin||0, e.csMin||0, entryTotalMin(e)]);
+    }
+    const csv = rows.map(r => r.join(",")).join("\n");
+    download("study-tracker-minutes.csv", csv);
+  });
+
+  $("btnResetAll").addEventListener("click", () => {
+    if (!confirm("Tout effacer ?")) return;
+    const keepCat = state.timer.category || "math";
+    Object.assign(state, blankState());
+    state.timer.category = keepCat;
+    safeSave(state);
+    location.reload();
+  });
+
+  function bootstrap() {
+    if (!("localStorage" in window)) {
+      alert("localStorage indisponible: la persistance ne fonctionnera pas.");
+    }
+    if (!state.timer.category) state.timer.category = "math";
+    if (state.timer.isActive && !state.timer.isPaused && !state.timer.startTimestamp) {
+      state.timer.startTimestamp = Date.now();
+      safeSave(state);
+    }
+    renderToday();
+    renderTimer();
+    renderRecent();
+    renderSettings();
+    renderStorageInfo();
+    ensureTimerTicking();
+    setInterval(() => {
+      safeSave(state);
+      renderStorageInfo();
+    }, 30000);
+  }
+
+  bootstrap();
+})();
+</script>
+</body>
+</html>
